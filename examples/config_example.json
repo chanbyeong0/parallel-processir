@@ -1,0 +1,12 @@
+{
+  "api_key": "your-api-key-here",
+  "base_url": "https://api.audion.ai",
+  "timeout": 30.0,
+  "max_concurrent": 5,
+  "max_workers": 5,
+  "batch_size": 10,
+  "delay_between_batches": 1.0,
+  "default_flow": "audion_vu",
+  "output_directory": "./results",
+  "log_level": "INFO"
+}

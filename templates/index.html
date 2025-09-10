@@ -1,0 +1,224 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audion Parallel Processor</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="text"], input[type="file"], textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        input[type="file"] {
+            padding: 5px;
+        }
+        textarea {
+            height: 100px;
+            resize: vertical;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .results {
+            margin-top: 30px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            display: none;
+        }
+        .result-item {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 5px;
+            border-left: 4px solid #007bff;
+        }
+        .result-item.error {
+            border-left-color: #dc3545;
+        }
+        .result-item.success {
+            border-left-color: #28a745;
+        }
+        .loading {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+        }
+        .error {
+            color: #dc3545;
+            background-color: #f8d7da;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+        .success {
+            color: #28a745;
+            background-color: #d4edda;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎵 Audion Parallel Processor</h1>
+        
+        <form id="processForm" enctype="multipart/form-data">
+            <div class="form-group">
+                <label for="api_key">API Key:</label>
+                <input type="text" id="api_key" name="api_key" value="{{ default_api_key }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="base_url">Base URL:</label>
+                <input type="text" id="base_url" name="base_url" value="{{ default_base_url }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="flow">Flow:</label>
+                <input type="text" id="flow" name="flow" value="{{ default_flow }}" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="files">파일 업로드 (최대 5개):</label>
+                <input type="file" id="files" name="files" multiple accept=".wav,.mp3,.m4a,.ogg,.flac,.aac,.wma,.mp4,.mov,.avi,.mkv,.webm">
+            </div>
+            
+            <div class="form-group">
+                <label for="urls">URL 목록 (줄바꿈으로 구분):</label>
+                <textarea id="urls" name="urls" placeholder="https://www.youtube.com/watch?v=...&#10;https://example.com/audio.mp3"></textarea>
+            </div>
+            
+            <div class="form-group">
+                <label for="uris">URI 목록 (줄바꿈으로 구분):</label>
+                <textarea id="uris" name="uris" placeholder="uri://path/to/file&#10;uri://another/path"></textarea>
+            </div>
+            
+            <button type="submit" id="submitBtn">처리 시작</button>
+        </form>
+        
+        <div id="loading" class="loading" style="display: none;">
+            처리 중입니다... (최대 10분 소요)
+        </div>
+        
+        <div id="results" class="results">
+            <h3>처리 결과</h3>
+            <div id="resultList"></div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('processForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const submitBtn = document.getElementById('submitBtn');
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const resultList = document.getElementById('resultList');
+            
+            // UI 상태 변경
+            submitBtn.disabled = true;
+            submitBtn.textContent = '처리 중...';
+            loading.style.display = 'block';
+            results.style.display = 'none';
+            resultList.innerHTML = '';
+            
+            try {
+                const response = await fetch('/process', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    // 성공 메시지
+                    resultList.innerHTML = '<div class="success">' + data.message + '</div>';
+                    
+                    // 결과 표시
+                    data.results.forEach(result => {
+                        const div = document.createElement('div');
+                        div.className = 'result-item';
+                        
+                        if (result.error) {
+                            div.classList.add('error');
+                            div.innerHTML = `
+                                <strong>작업 ${result.index}:</strong> 오류<br>
+                                <small>${result.error}</small>
+                            `;
+                        } else {
+                            div.classList.add('success');
+                            div.innerHTML = `
+                                <strong>작업 ${result.index}:</strong> 완료<br>
+                                <small>파일: ${result.path}</small><br>
+                                <a href="/results/${result.path.split('/').pop()}" target="_blank">결과 다운로드</a>
+                            `;
+                        }
+                        resultList.appendChild(div);
+                    });
+                } else {
+                    resultList.innerHTML = '<div class="error">오류: ' + data.error + '</div>';
+                }
+                
+                results.style.display = 'block';
+                
+            } catch (error) {
+                resultList.innerHTML = '<div class="error">요청 실패: ' + error.message + '</div>';
+                results.style.display = 'block';
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '처리 시작';
+                loading.style.display = 'none';
+            }
+        });
+    </script>
+</body>
+</html>
+    
